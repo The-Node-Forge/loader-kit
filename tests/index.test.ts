@@ -2,9 +2,7 @@
  * @jest-environment jsdom
  */
 
-/* eslint-env jest */
-
-import { createLoader, Spinner } from '../src/index';
+import { createLoader, Spinner, ProgressBar, Dots } from '../src/index';
 
 describe('Loader Kit', () => {
   let container: HTMLElement;
@@ -113,5 +111,73 @@ describe('Loader Kit', () => {
     Spinner.show(document.body);
     const loaderEl = document.body.querySelector('.loader-spinner');
     expect(loaderEl).not.toBeNull();
+  });
+
+  it('Spinner.show twice leaves only one spinner; hide removes it', () => {
+    Spinner.show(container);
+    Spinner.show(container);
+    expect(container.querySelectorAll('.loader-spinner').length).toBe(1);
+    Spinner.hide();
+    expect(container.querySelectorAll('.loader-spinner').length).toBe(0);
+  });
+
+  it('Dots.show / hide adds and removes the dots loader', () => {
+    Dots.show(container);
+    expect(container.querySelectorAll('.loader-dots').length).toBe(1);
+    Dots.hide();
+    expect(container.querySelectorAll('.loader-dots').length).toBe(0);
+  });
+
+  it('ProgressBar sets, clamps and completes', () => {
+    jest.useFakeTimers();
+    container.id = 'bar-host';
+    ProgressBar.start('#bar-host');
+    const fill = container.querySelector('.loader-progress-fill') as HTMLElement;
+    expect(fill).not.toBeNull();
+
+    ProgressBar.set(50);
+    expect(fill.style.width).toBe('50%');
+    ProgressBar.set(250);
+    expect(fill.style.width).toBe('100%');
+    ProgressBar.set(-20);
+    expect(fill.style.width).toBe('0%');
+
+    ProgressBar.complete();
+    expect(fill.style.width).toBe('100%');
+    jest.runAllTimers();
+    expect(container.querySelector('.loader-progress')).toBeNull();
+    jest.useRealTimers();
+  });
+
+  it('ProgressBar.complete does not remove a bar started afterwards', () => {
+    jest.useFakeTimers();
+    ProgressBar.start(container);
+    ProgressBar.complete();
+    ProgressBar.start(container); // new bar before the old one's timer fires
+    jest.runAllTimers();
+    expect(container.querySelectorAll('.loader-progress').length).toBe(1);
+    jest.useRealTimers();
+  });
+
+  it('ProgressBar.start ignores a selector that matches nothing', () => {
+    expect(() => ProgressBar.start('#does-not-exist')).not.toThrow();
+  });
+
+  it('keeps progress after update()', () => {
+    const loader = createLoader({ type: 'progress', container });
+    loader.start();
+    loader.setProgress(40);
+    loader.update({ color: '#abcdef' });
+    const fill = container.querySelector('.loader-progress-fill') as HTMLElement;
+    expect(fill.style.width).toBe('40%');
+  });
+
+  it('positions: centered and overlay wrap the loader', () => {
+    createLoader({ type: 'spinner', container, position: 'centered' }).start();
+    createLoader({ type: 'dots', container, position: 'overlay' }).start();
+    expect(container.querySelector('.loader-spinner')).not.toBeNull();
+    const overlay = container.querySelector('.loader-dots')
+      ?.parentElement as HTMLElement;
+    expect(overlay.style.position).toBe('fixed');
   });
 });
