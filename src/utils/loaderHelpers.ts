@@ -1,9 +1,9 @@
-import { createLoader } from '../components/Loader';
+import { createLoader, type Loader } from '../components/Loader';
 
 // Internal loader references
-let spinnerInstance: any = null;
-let progressInstance: any = null;
-let dotsInstance: any = null;
+let spinnerInstance: Loader | null = null;
+let progressInstance: Loader | null = null;
+let dotsInstance: Loader | null = null;
 
 // Constants
 const DEFAULT_COLOR = '#09f';
@@ -21,6 +21,7 @@ type LoaderOptions = {
 
 export const Spinner = {
   show(container: HTMLElement = document.body, options: LoaderOptions = {}) {
+    spinnerInstance?.stop(); // never leave an orphaned spinner behind
     spinnerInstance = createLoader({
       type: 'spinner',
       size: options.size ?? DEFAULT_SPINNER_SIZE,
@@ -46,6 +47,7 @@ export const ProgressBar = {
 
     if (!container || !(container instanceof HTMLElement)) return;
 
+    progressInstance?.stop();
     progressInstance = createLoader({
       type: 'progress',
       size: options.size ?? DEFAULT_PROGRESS_HEIGHT,
@@ -64,13 +66,21 @@ export const ProgressBar = {
     progressInstance?.setProgress(percent);
   },
   complete() {
-    progressInstance?.setProgress(PROGRESS_COMPLETE);
-    setTimeout(() => progressInstance?.stop(), STOP_DELAY_MS);
+    // Capture this bar: if a new one is started within the delay we must not
+    // remove that one instead.
+    const finished = progressInstance;
+    if (!finished) return;
+    finished.setProgress(PROGRESS_COMPLETE);
+    setTimeout(() => {
+      finished.stop();
+      if (progressInstance === finished) progressInstance = null;
+    }, STOP_DELAY_MS);
   },
 };
 
 export const Dots = {
   show(container: HTMLElement = document.body, options: LoaderOptions = {}) {
+    dotsInstance?.stop();
     dotsInstance = createLoader({
       type: 'dots',
       color: options.color ?? DEFAULT_COLOR,

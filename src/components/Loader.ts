@@ -28,6 +28,7 @@ export class Loader {
   private loaderElement: HTMLElement;
   private progressBarElement?: HTMLElement;
   private options: LoaderOptions;
+  private progress = 0;
 
   constructor(options: LoaderOptions) {
     injectLoaderStyles(loaderCSS);
@@ -104,7 +105,7 @@ export class Loader {
       if (this.options.style) {
         Object.entries(this.options.style).forEach(([key, value]) => {
           if (value && typeof value === 'string') {
-            (wrapper.style as any)[key] = value;
+            (wrapper.style as unknown as Record<string, string>)[key] = value;
           }
         });
       }
@@ -133,7 +134,7 @@ export class Loader {
       if (this.options.style) {
         Object.entries(this.options.style).forEach(([key, value]) => {
           if (value && typeof value === 'string') {
-            (overlay.style as any)[key] = value;
+            (overlay.style as unknown as Record<string, string>)[key] = value;
           }
         });
       }
@@ -146,7 +147,7 @@ export class Loader {
     if (this.options.style) {
       Object.entries(this.options.style).forEach(([key, value]) => {
         if (value && typeof value === 'string') {
-          (loader.style as any)[key] = value;
+          (loader.style as unknown as Record<string, string>)[key] = value;
         }
       });
     }
@@ -156,14 +157,19 @@ export class Loader {
 
   // ✅ NEW: set progress programmatically
   public setProgress(percent: number): void {
+    // Clamp to 0-100 (and ignore NaN) so a bad value can't break the bar.
+    const clamped = Number.isFinite(percent)
+      ? Math.min(Math.max(percent, 0), MAX_PROGRESS)
+      : 0;
+    this.progress = clamped;
     if (this.progressBarElement) {
-      this.progressBarElement.style.width = `${Math.min(percent, MAX_PROGRESS)}%`;
+      this.progressBarElement.style.width = `${clamped}%`;
     }
   }
 
   public start(): void {
-    if (this.options.container && !document.body.contains(this.loaderElement)) {
-      this.options.container?.appendChild(this.loaderElement);
+    if (this.options.container && !this.loaderElement.isConnected) {
+      this.options.container.appendChild(this.loaderElement);
     }
   }
 
@@ -180,6 +186,10 @@ export class Loader {
 
     this.stop();
     this.loaderElement = this.createLoaderElement();
+    // Keep the bar where it was after a rebuild.
+    if (this.progressBarElement && this.progress > 0) {
+      this.progressBarElement.style.width = `${this.progress}%`;
+    }
     this.start();
   }
 }
