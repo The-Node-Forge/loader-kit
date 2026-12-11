@@ -1,4 +1,3 @@
-/* eslint-disable space-before-function-paren */
 import { createLoader } from '../components/Loader';
 
 // Internal loader references

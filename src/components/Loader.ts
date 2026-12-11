@@ -1,4 +1,3 @@
-/* eslint-disable space-before-function-paren */
 import { loaderCSS } from '../styles/loader.inline.css';
 
 export interface LoaderOptions {
